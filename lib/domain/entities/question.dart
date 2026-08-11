@@ -7,6 +7,7 @@ class Question extends Equatable {
   final String correctAnswer;
   final String? imageUrl;
   final String? audioUrl;
+  final String? explanation;
 
   const Question({
     required this.id,
@@ -15,8 +16,9 @@ class Question extends Equatable {
     required this.correctAnswer,
     this.imageUrl,
     this.audioUrl,
+    this.explanation,
   });
 
   @override
-  List<Object?> get props => [id, question, options, correctAnswer, imageUrl, audioUrl];
+  List<Object?> get props => [id, question, options, correctAnswer, imageUrl, audioUrl, explanation];
 }

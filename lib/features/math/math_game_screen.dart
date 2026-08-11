@@ -9,6 +9,8 @@ import '../../domain/entities/question.dart';
 import '../../domain/entities/user_progress.dart';
 import '../../services/service_locator.dart';
 
+import '../../services/progress_provider.dart';
+
 class MathGameScreen extends ConsumerStatefulWidget {
   final int level;
   const MathGameScreen({super.key, required this.level});
@@ -82,7 +84,6 @@ class _MathGameScreenState extends ConsumerState<MathGameScreen> {
 
   Future<void> _finishGame() async {
     final totalTime = DateTime.now().difference(_startTime);
-    final repo = ref.read(gameRepositoryProvider);
     final score = (_correctAnswers / _questions.length) * 100;
     int stars = 0;
     if (score >= 90) {
@@ -97,28 +98,31 @@ class _MathGameScreenState extends ConsumerState<MathGameScreen> {
       _confettiController.play();
       AudioService.playLevelComplete();
       
-      // Update progress
-      final progress = await repo.getProgress(ModuleType.math);
-      final newStars = Map<int, int>.from(progress.levelStars);
-      if (stars > (newStars[widget.level] ?? 0)) {
-        newStars[widget.level] = stars;
+      // Update progress using reactive provider
+      final progressAsync = ref.read(progressProvider(ModuleType.math));
+      if (progressAsync.hasValue) {
+        final progress = progressAsync.value!;
+        final newStars = Map<int, int>.from(progress.levelStars);
+        if (stars > (newStars[widget.level] ?? 0)) {
+          newStars[widget.level] = stars;
+        }
+        
+        final nextLevel = (stars > 0 && widget.level == progress.currentLevel) 
+            ? widget.level + 1 
+            : progress.currentLevel;
+
+        final updatedProgress = UserProgress(
+          module: ModuleType.math,
+          currentLevel: nextLevel,
+          levelStars: newStars,
+          totalXP: progress.totalXP + (_correctAnswers * AppConstants.xpPerCorrectAnswer) + (stars * AppConstants.xpPerStar),
+        );
+        
+        await ref.read(progressProvider(ModuleType.math).notifier).saveProgress(updatedProgress);
+        await ref.read(xpProvider.notifier).updateXP((_correctAnswers * AppConstants.xpPerCorrectAnswer) + (stars * AppConstants.xpPerStar));
       }
-      
-      final nextLevel = (stars > 0 && widget.level == progress.currentLevel) 
-          ? widget.level + 1 
-          : progress.currentLevel;
 
-      final updatedProgress = UserProgress(
-        module: ModuleType.math,
-        currentLevel: nextLevel,
-        levelStars: newStars,
-        totalXP: progress.totalXP + (_correctAnswers * AppConstants.xpPerCorrectAnswer) + (stars * AppConstants.xpPerStar),
-      );
-      
-      await repo.saveProgress(updatedProgress);
-      await repo.updateXP((_correctAnswers * AppConstants.xpPerCorrectAnswer) + (stars * AppConstants.xpPerStar));
-
-      // Wait 3 seconds as requested (level end sound is 3 sec)
+      // Wait 3 seconds for audio
       await Future.delayed(const Duration(seconds: 3));
     }
 
@@ -187,7 +191,7 @@ class _MathGameScreenState extends ConsumerState<MathGameScreen> {
       ),
       body: Stack(
         children: [
-          Padding(
+          SingleChildScrollView(
             padding: const EdgeInsets.all(24.0),
             child: Column(
               children: [
@@ -208,9 +212,10 @@ class _MathGameScreenState extends ConsumerState<MathGameScreen> {
                     ),
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(height: 60),
                 GridView.count(
                   shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
                   crossAxisCount: 2,
                   childAspectRatio: 2,
                   mainAxisSpacing: 16,

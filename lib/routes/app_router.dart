@@ -13,6 +13,12 @@ import '../features/matching/matching_game_screen.dart';
 import '../features/guessing/guessing_level_selection_screen.dart';
 import '../features/guessing/guessing_game_screen.dart';
 
+import '../features/iq/iq_level_selection_screen.dart';
+import '../features/iq/iq_game_screen.dart';
+
+import '../features/puzzle/puzzle_level_selection_screen.dart';
+import '../features/puzzle/puzzle_game_screen.dart';
+
 final goRouter = GoRouter(
   initialLocation: '/',
   routes: [
@@ -66,6 +72,28 @@ final goRouter = GoRouter(
       builder: (context, state) {
         final level = int.parse(state.pathParameters['level']!);
         return GuessingGameScreen(level: level);
+      },
+    ),
+    GoRoute(
+      path: '/iq-levels',
+      builder: (context, state) => const IQLevelSelectionScreen(),
+    ),
+    GoRoute(
+      path: '/iq-game/:level',
+      builder: (context, state) {
+        final level = int.parse(state.pathParameters['level']!);
+        return SequenceGameScreen(level: level);
+      },
+    ),
+    GoRoute(
+      path: '/puzzle-levels',
+      builder: (context, state) => const PuzzleLevelSelectionScreen(),
+    ),
+    GoRoute(
+      path: '/puzzle-game/:level',
+      builder: (context, state) {
+        final level = int.parse(state.pathParameters['level']!);
+        return PuzzleGameScreen(level: level);
       },
     ),
   ],
