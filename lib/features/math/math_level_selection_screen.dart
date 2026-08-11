@@ -6,12 +6,14 @@ import '../../core/widgets/kids_widgets.dart';
 import '../../domain/entities/user_progress.dart';
 import '../../services/service_locator.dart';
 
+import '../../services/progress_provider.dart';
+
 class MathLevelSelectionScreen extends ConsumerWidget {
   const MathLevelSelectionScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final progressFuture = ref.watch(gameRepositoryProvider).getProgress(ModuleType.math);
+    final progressAsync = ref.watch(progressProvider(ModuleType.math));
 
     return DefaultTabController(
       length: 3,
@@ -29,20 +31,16 @@ class MathLevelSelectionScreen extends ConsumerWidget {
             labelStyle: TextStyle(fontWeight: FontWeight.bold),
           ),
         ),
-        body: FutureBuilder<UserProgress>(
-          future: progressFuture,
-          builder: (context, snapshot) {
-            if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-            
-            final progress = snapshot.data!;
-            return TabBarView(
-              children: [
-                _buildLevelGrid(context, progress, 1, AppConstants.beginnerLevels, 0),
-                _buildLevelGrid(context, progress, 1, AppConstants.intermediateLevels, AppConstants.beginnerLevels),
-                _buildLevelGrid(context, progress, 1, AppConstants.advanceLevels, AppConstants.beginnerLevels + AppConstants.intermediateLevels),
-              ],
-            );
-          },
+        body: progressAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (err, st) => Center(child: Text('Error: $err')),
+          data: (progress) => TabBarView(
+            children: [
+              _buildLevelGrid(context, progress, 1, AppConstants.beginnerLevels, 0),
+              _buildLevelGrid(context, progress, 1, AppConstants.intermediateLevels, AppConstants.beginnerLevels),
+              _buildLevelGrid(context, progress, 1, AppConstants.advanceLevels, AppConstants.beginnerLevels + AppConstants.intermediateLevels),
+            ],
+          ),
         ),
       ),
     );

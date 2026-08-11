@@ -50,6 +50,7 @@ dependencies:
   json_annotation: ^4.9.0
   equatable: ^2.0.8
   path_provider: ^2.1.5
+  flutter_svg: ^2.0.10
 
 dev_dependencies:
   flutter_test:
@@ -66,14 +67,22 @@ dev_dependencies:
   json_serializable: ^6.8.0
   hive_generator: ^2.0.1
   riverpod_generator: ^2.4.0
+  flutter_launcher_icons: ^0.13.1
+
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: true
+  remove_alpha_ios: true
+  image_path: "assets/images/logo/logo.png"
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/images/logo/logo.png"
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
 
 # The following section is specific to Flutter packages.
 flutter:
-
-  # The following line ensures that the Material Icons font is
+  # The following line ensures  that the Material Icons font is
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
@@ -82,12 +91,19 @@ flutter:
   assets:
     - assets/audio/
     - assets/images/
+    - assets/images/puzzle/easy/
+    - assets/images/puzzle/medium/
+    - assets/images/puzzle/hard/
     - assets/images/shapes/
     - assets/images/shapes/simple/
     - assets/images/shapes/simple/Polygon/
     - assets/images/shapes/intermediate/
     - assets/images/shapes/very simple/
     - assets/images/shapes/advance/
+    - assets/images/Guessing/Flag 4x3/famous/
+    - assets/images/Guessing/Flag 4x3/Common/
+    - assets/images/Guessing/Flag 4x3/41-70/
+    - assets/images/Guessing/Flag 4x3/71-90/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

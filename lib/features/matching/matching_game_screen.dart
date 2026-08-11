@@ -13,6 +13,8 @@ import '../../domain/entities/question.dart';
 import '../../domain/entities/user_progress.dart';
 import '../../services/service_locator.dart';
 
+import '../../services/progress_provider.dart';
+
 class MatchingGameScreen extends ConsumerStatefulWidget {
   final int level;
   const MatchingGameScreen({super.key, required this.level});
@@ -143,36 +145,68 @@ class _MatchingGameScreenState extends ConsumerState<MatchingGameScreen> with Ti
     AudioService.playLevelComplete();
     _movementTimer?.cancel();
 
-    final repo = ref.read(gameRepositoryProvider);
-    final progress = await repo.getProgress(ModuleType.matching);
-    
-    // Scoring logic: 0 mistakes = 3 stars, 1-2 = 2 stars, 3-5 = 1 star, else 0
+    // Balanced Scoring logic based on level
     int stars = 0;
-    if (_mistakes == 0) stars = 3;
-    else if (_mistakes <= 2) stars = 2;
-    else if (_mistakes <= 5) stars = 1;
+    if (_mistakes == 0) {
+      stars = 3;
+    } else {
+      int twoStarThreshold;
+      int oneStarThreshold;
 
-    final newStars = Map<int, int>.from(progress.levelStars);
-    if (stars > (newStars[widget.level] ?? 0)) {
-      newStars[widget.level] = stars;
+      if (widget.level <= 40) {
+        twoStarThreshold = 5;
+        oneStarThreshold = 10;
+      } else if (widget.level <= 50) {
+        twoStarThreshold = 4;
+        oneStarThreshold = 8;
+      } else if (widget.level <= 70) {
+        twoStarThreshold = 3;
+        oneStarThreshold = 6;
+      } else if (widget.level <= 80) {
+        twoStarThreshold = 2;
+        oneStarThreshold = 4;
+      } else {
+        // Very tough after level 80
+        twoStarThreshold = 1;
+        oneStarThreshold = 2;
+      }
+
+      if (_mistakes <= twoStarThreshold) {
+        stars = 2;
+      } else if (_mistakes <= oneStarThreshold) {
+        stars = 1;
+      } else {
+        stars = 0;
+      }
     }
-    
-    // Level unlocks only if 3 stars obtained (handled by UserProgress.isLevelUnlocked)
-    // We just save the progress.
-    final updatedProgress = UserProgress(
-      module: ModuleType.matching,
-      currentLevel: progress.currentLevel, // Logic depends on stars now
-      levelStars: newStars,
-      totalXP: progress.totalXP + (stars * 50),
-    );
-    
-    await repo.saveProgress(updatedProgress);
-    await repo.updateXP(stars * 50);
+
+    final progressAsync = ref.read(progressProvider(ModuleType.matching));
+    if (progressAsync.hasValue) {
+      final progress = progressAsync.value!;
+      final newStars = Map<int, int>.from(progress.levelStars);
+      if (stars > (newStars[widget.level] ?? 0)) {
+        newStars[widget.level] = stars;
+      }
+      
+      final nextLevel = (stars > 0 && widget.level == progress.currentLevel) 
+          ? widget.level + 1 
+          : progress.currentLevel;
+
+      final updatedProgress = UserProgress(
+        module: ModuleType.matching,
+        currentLevel: nextLevel,
+        levelStars: newStars,
+        totalXP: progress.totalXP + (stars * 50),
+      );
+      
+      await ref.read(progressProvider(ModuleType.matching).notifier).saveProgress(updatedProgress);
+      await ref.read(xpProvider.notifier).updateXP(stars * 50);
+    }
 
     await Future.delayed(const Duration(seconds: 3));
     if (!mounted) return;
 
-    final bool unlockedNext = stars == 3;
+    final bool unlockedNext = stars > 0; // Fixed: unlock next if any stars
 
     showDialog(
       context: context,
@@ -183,8 +217,8 @@ class _MatchingGameScreenState extends ConsumerState<MatchingGameScreen> with Ti
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(unlockedNext 
-              ? 'Perfect! You matched all pairs without mistakes!' 
-              : 'You got $stars stars. You need 3 stars to unlock the next level!'),
+              ? 'You got $stars stars!' 
+              : 'Try again to earn stars!'),
             const SizedBox(height: 16),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -197,7 +231,13 @@ class _MatchingGameScreenState extends ConsumerState<MatchingGameScreen> with Ti
           ],
         ),
         actions: [
-          TextButton(onPressed: () => context.pop(), child: const Text('Back')),
+          TextButton(
+            onPressed: () {
+              context.pop();
+              context.pop();
+            }, 
+            child: const Text('Back to Levels'),
+          ),
           if (unlockedNext)
             ElevatedButton(
               onPressed: () {
@@ -225,8 +265,13 @@ class _MatchingGameScreenState extends ConsumerState<MatchingGameScreen> with Ti
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('Pair Match - Lvl ${widget.level}'),
+        title: Text(
+          'Pair Match - Lvl ${widget.level}',
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+        ),
+        centerTitle: true,
         backgroundColor: AppConstants.matchingColor,
+        elevation: 0,
         actions: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
